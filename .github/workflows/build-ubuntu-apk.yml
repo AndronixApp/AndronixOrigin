@@ -36,11 +36,16 @@ jobs:
         if: failure()
         run: |
           mkdir -p apk
-          cp "$GITHUB_WORKSPACE/fetch-debug.log" "apk/fetch-debug-${{ github.run_id }}.log"
+          if [ -f "$GITHUB_WORKSPACE/fetch-debug.log" ]; then
+            cp "$GITHUB_WORKSPACE/fetch-debug.log" "apk/fetch-debug-${{ github.run_id }}.log"
+          fi
+          if [ -f "$GITHUB_WORKSPACE/build-debug.log" ]; then
+            tail -c 120000 "$GITHUB_WORKSPACE/build-debug.log" > "apk/build-debug-${{ github.run_id }}.log"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apk
-          git commit -m "CI diagnostics: fetch step failed (run ${{ github.run_id }})"
+          git commit -m "CI diagnostics: build failed (run ${{ github.run_id }})" || true
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Accept Android SDK licenses
@@ -58,12 +63,14 @@ jobs:
 
       - name: Build APKs (signed release + debug)
         run: |
+          set -o pipefail
           gradle -p ubuntu-terminal-app \
             :app:assembleRelease :app:assembleDebug \
             "-Prelease.storeFile=${{ github.workspace }}/ubuntu-terminal-app/ci-release.p12" \
             "-Prelease.storePassword=andronix-ubuntuterm" \
             "-Prelease.keyAlias=ubuntuterm" \
-            "-Prelease.keyPassword=andronix-ubuntuterm"
+            "-Prelease.keyPassword=andronix-ubuntuterm" \
+            2>&1 | tee "$GITHUB_WORKSPACE/build-debug.log"
 
       - name: Show outputs
         run: |
