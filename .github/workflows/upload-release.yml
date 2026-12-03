@@ -1,10 +1,14 @@
 name: Upload APKs to Release
 
 # Uploads the committed apk/*.apk files to the ubuntu-terminal-v1.0.0
-# GitHub release (the sandbox/CI runner has full network access, unlike
-# some restricted environments).
+# GitHub release. Triggered on push (works from any branch; workflow_dispatch
+# only works from the default branch, so push is the portable trigger).
 
 on:
+  push:
+    paths:
+      - ".github/workflows/upload-release.yml"
+      - "apk/**"
   workflow_dispatch:
 
 permissions:
