@@ -54,6 +54,11 @@ replace the file and the `-Prelease.*` flags in the workflow.
 ## Notes / limits (v1)
 
 - **arm64 phones only** (Ubuntu arm64 rootfs; 32-bit and Intel need separate builds).
+- 16 KB page-size devices (newer Android 15+/16 phones) are supported: the app
+  bundles a 16 KB-linked PRoot pair (`libproot16.so`, from
+  [Retrorerr/Portal](https://github.com/Retrorerr/Portal), talloc static) and
+  picks it automatically via the kernel page size — a 4 KB-linked loader dies
+  there with the loader's silent FATAL exit code 182.
 - The app targets **SDK 28 on purpose** (exactly like Termux): Android 10+
   blocks `exec()` of binaries in the writable app data dir for apps targeting
   API 29+, and PRoot must `exec()` bash inside the extracted rootfs. That

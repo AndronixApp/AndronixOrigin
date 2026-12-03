@@ -162,13 +162,12 @@ public class MainActivity extends Activity implements TerminalSessionClient, Ter
         mExtraKeys.setVisibility(View.VISIBLE);
 
         String rootfs = new File(getFilesDir(), "ubuntu-rootfs").getAbsolutePath();
-        String proot = getApplicationInfo().nativeLibraryDir + "/libproot.so";
+        ProotBuilder pb = new ProotBuilder(this);
+        String proot = pb.prootBinary();
         if (!new File(proot).exists()) {
             showFatal(getString(R.string.error_proot_missing));
             return;
         }
-
-        ProotBuilder pb = new ProotBuilder(this);
         pb.prepareLibraries();
         String[] args = pb.args(rootfs);
         String[] env = pb.env();
@@ -178,7 +177,7 @@ public class MainActivity extends Activity implements TerminalSessionClient, Ter
         }
         // cwd is the HOST working directory for the proot process itself;
         // the guest cwd comes from proot's `-w /root`.
-        mSession = new TerminalSession(proot, getFilesDir().getAbsolutePath(), args, env, 2000, this);
+        mSession = new TerminalSession(pb.prootBinary(), getFilesDir().getAbsolutePath(), args, env, 2000, this);
         mTerminalView.attachSession(mSession);
         mTerminalView.requestFocus();
         showKeyboard();

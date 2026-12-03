@@ -10,13 +10,30 @@ import java.io.File;
  * (which follows proot-distro's lessons): kill-on-exit, link2symlink for
  * hard links on data partitions, sysvipc, a spoofed kernel release for
  * modern glibc, root as uid 0, and the /dev, /proc, /sys binds.
+ *
+ * Two PRoot pairs are bundled and picked at runtime by the kernel's page
+ * size (Os.sysconf(_SC_PAGESIZE)):
+ *  - the Termux build (4 KB-linked): proot + loader + talloc + shmem, used
+ *    on classic 4 KB-page phones;
+ *  - the 16 KB-linked pair (libproot16.so + libproot-loader16.so, rebuilt
+ *    from one tree, talloc static — see vendor/proot-16kb/README.md), used
+ *    on Android 15+/16 devices with 16 KB pages, where the 4 KB loader
+ *    dies with its silent FATAL exit code 182 on the first guest exec.
  */
 public final class ProotBuilder {
 
     private final Context mContext;
+    private final boolean m16k;
 
     public ProotBuilder(Context context) {
         mContext = context;
+        long pageSize;
+        try {
+            pageSize = android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE);
+        } catch (Exception e) {
+            pageSize = 4096;
+        }
+        m16k = pageSize >= 16384;
     }
 
     public String[] args(String rootfsPath) {
@@ -92,22 +109,31 @@ public final class ProotBuilder {
         return e.toArray(new String[0]);
     }
 
+    /** The PRoot binary to exec, matched to the kernel's page size. */
+    public String prootBinary() {
+        String nativeDir = mContext.getApplicationInfo().nativeLibraryDir;
+        return nativeDir + (m16k ? "/libproot16.so" : "/libproot.so");
+    }
+
     /**
      * bionic resolves shared libraries by the exact name in DT_NEEDED
      * ("libtalloc.so.2"), but packaging only keeps "lib*.so" names — and
      * proot's loader must be exec'd from app_data_file storage, never from
      * nativeLibraryDir (apk_data_file): on Android 14+ exec fails with EACCES
      * there once proot sets PR_SET_NO_NEW_PRIVS (no avc denial is logged, so
-     * proot only prints a misleading execve("/usr/bin/bash") error). So both
-     * are staged into the app's files dir once, before the first session:
-     * libtalloc.so.2 (for the linker) and proot-loader/loader (mode 0755,
-     * atomic rename, re-staged when the APK update changes its size), which
-     * PROOT_LOADER then points at — the same layout Termux uses
-     * ($PREFIX/libexec/proot/loader).
+     * proot only prints a misleading execve("/usr/bin/bash") error). So the
+     * loader (page-size-matched) and, on 4 KB phones, libtalloc.so.2 are
+     * staged into the app's files dir before the first session: mode 0755,
+     * atomic rename, re-staged when the APK update changes the size — the
+     * same layout Termux uses ($PREFIX/libexec/proot/loader).
      */
     public void prepareLibraries() {
-        stageNativeLib("libtalloc.so", "libtalloc.so.2");
-        stageNativeLib("libproot-loader.so", "proot-loader/loader");
+        if (m16k) {
+            stageNativeLib("libproot-loader16.so", "proot-loader/loader");
+        } else {
+            stageNativeLib("libproot-loader.so", "proot-loader/loader");
+            stageNativeLib("libtalloc.so", "libtalloc.so.2");
+        }
     }
 
     private void stageNativeLib(String srcName, String dstRel) {
