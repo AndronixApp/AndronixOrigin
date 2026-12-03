@@ -249,6 +249,15 @@ The test box turns telemetry off (`ANDRONIX_NO_TELEMETRY=1`). `tests/emulator/` 
 - Installer releases: [AndronixApp/andronix](https://github.com/AndronixApp/andronix/releases)
 - Email: support@andronix.app
 
+## Ubuntu Terminal — standalone APK
+
+**`ubuntu-terminal-app/`** builds a separate, standalone Android APK: an Ubuntu
+26.04 (arm64) terminal environment with **no root and no Termux** — PRoot and
+the same Andronix proot flags bundled in one app, with the official Ubuntu
+base rootfs downloaded on first launch. Built automatically by
+[`.github/workflows/build-ubuntu-apk.yml`](.github/workflows/build-ubuntu-apk.yml)
+and uploaded as the `ubuntu-terminal-apk` artifact. Details: [ubuntu-terminal-app/README.md](ubuntu-terminal-app/README.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE). Each distro and package keeps its own license, and the distro logos belong to their projects.

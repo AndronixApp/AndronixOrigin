@@ -1,0 +1,66 @@
+name: Build Ubuntu Terminal APK
+
+# Builds the standalone Ubuntu Terminal APK (PRoot + Ubuntu rootfs loader,
+# Andronix approach) and uploads both signed APKs as artifacts.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ubuntu-terminal-app/**"
+      - ".github/workflows/build-ubuntu-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Fetch PRoot + libtalloc (Termux aarch64)
+        run: bash ubuntu-terminal-app/scripts/fetch-termux-binaries.sh
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - name: Install NDK and SDK pieces
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build APKs (signed release + debug)
+        run: |
+          gradle -p ubuntu-terminal-app \
+            :app:assembleRelease :app:assembleDebug \
+            "-Prelease.storeFile=${{ github.workspace }}/ubuntu-terminal-app/ci-release.p12" \
+            "-Prelease.storePassword=andronix-ubuntuterm" \
+            "-Prelease.keyAlias=ubuntuterm" \
+            "-Prelease.keyPassword=andronix-ubuntuterm"
+
+      - name: Show outputs
+        run: |
+          ls -la ubuntu-terminal-app/app/build/outputs/apk/release/ ubuntu-terminal-app/app/build/outputs/apk/debug/
+          sha256sum ubuntu-terminal-app/app/build/outputs/apk/*/*.apk || true
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-terminal-apk
+          if-no-files-found: error
+          path: |
+            ubuntu-terminal-app/app/build/outputs/apk/release/*.apk
+            ubuntu-terminal-app/app/build/outputs/apk/debug/*.apk

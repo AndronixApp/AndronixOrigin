@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Terminal window glyph for the adaptive icon (108dp canvas, content
+     inside the 66dp safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- terminal window -->
+    <path
+        android:fillColor="#E95420"
+        android:pathData="M31,34 h46 a7,7 0 0 1 7,7 v26 a7,7 0 0 1 -7,7 h-46 a7,7 0 0 1 -7,-7 v-26 a7,7 0 0 1 7,-7 z" />
+
+    <!-- title bar dots -->
+    <path
+        android:fillColor="#2C001E"
+        android:pathData="M32,40 a2.6,2.6 0 1 0 5.2,0 a2.6,2.6 0 1 0 -5.2,0" />
+    <path
+        android:fillColor="#2C001E"
+        android:pathData="M40,40 a2.6,2.6 0 1 0 5.2,0 a2.6,2.6 0 1 0 -5.2,0" />
+    <path
+        android:fillColor="#2C001E"
+        android:pathData="M48,40 a2.6,2.6 0 1 0 5.2,0 a2.6,2.6 0 1 0 -5.2,0" />
+
+    <!-- prompt ">" -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M33.5,50 L41,55 L33.5,60" />
+
+    <!-- cursor "_" -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M47,61 L57,61" />
+
+    <!-- accent dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M76,63 a3.4,3.4 0 1 0 6.8,0 a3.4,3.4 0 1 0 -6.8,0" />
+</vector>

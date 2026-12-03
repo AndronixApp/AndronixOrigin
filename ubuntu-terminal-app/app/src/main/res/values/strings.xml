@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ubuntu Terminal</string>
+    <string name="setup_subtitle">Real Ubuntu on Android — no root, no Termux.\nPRoot + official Ubuntu base (arm64), Andronix style.</string>
+    <string name="setup_starting">Preparing first-time setup…</string>
+    <string name="setup_checking_device">Checking your phone…</string>
+    <string name="setup_finding_image">Finding the latest Ubuntu rootfs (cdimage.ubuntu.com)…</string>
+    <string name="setup_downloading">Downloading Ubuntu %1$s base rootfs…</string>
+    <string name="setup_verifying">Verifying sha256 checksum…</string>
+    <string name="setup_extracting">Extracting Ubuntu…</string>
+    <string name="setup_configuring">Finishing configuration…</string>
+    <string name="setup_failed">Setup failed</string>
+    <string name="retry">Retry</string>
+    <string name="storage_button">Allow storage access</string>
+    <string name="storage_open_failed">Could not open storage settings</string>
+    <string name="error_title">Error</string>
+    <string name="error_proot_missing">The bundled PRoot binary is missing. Reinstall the APK.</string>
+    <string name="session_ended_title">Ubuntu session ended</string>
+    <string name="session_ended_message">Shell exited (code %1$d).</string>
+    <string name="restart">Restart</string>
+    <string name="close_app">Close</string>
+    <string name="bell">Bell</string>
+    <string name="exit_title">Close the terminal?</string>
+    <string name="exit_message">The Ubuntu session (and anything running in it) will end. Type "exit" or use Restart from the menu next time.</string>
+    <string name="exit_yes">Close</string>
+    <string name="exit_no">Stay</string>
+</resources>

@@ -1,0 +1,5 @@
+// Root build file for the Ubuntu Terminal APK (Andronix standalone edition).
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+    id 'com.android.library' version '8.7.3' apply false
+}
