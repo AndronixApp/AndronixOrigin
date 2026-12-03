@@ -32,22 +32,6 @@ jobs:
           set -o pipefail
           bash -x ubuntu-terminal-app/scripts/fetch-termux-binaries.sh 2>&1 | tee "$GITHUB_WORKSPACE/fetch-debug.log"
 
-      - name: Save fetch diagnostics into the repo (on failure)
-        if: failure()
-        run: |
-          mkdir -p apk
-          if [ -f "$GITHUB_WORKSPACE/fetch-debug.log" ]; then
-            cp "$GITHUB_WORKSPACE/fetch-debug.log" "apk/fetch-debug-${{ github.run_id }}.log"
-          fi
-          if [ -f "$GITHUB_WORKSPACE/build-debug.log" ]; then
-            tail -c 120000 "$GITHUB_WORKSPACE/build-debug.log" > "apk/build-debug-${{ github.run_id }}.log"
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apk
-          git commit -m "CI diagnostics: build failed (run ${{ github.run_id }})" || true
-          git push origin "HEAD:${{ github.ref_name }}"
-
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
 
@@ -76,6 +60,22 @@ jobs:
         run: |
           ls -la ubuntu-terminal-app/app/build/outputs/apk/release/ ubuntu-terminal-app/app/build/outputs/apk/debug/
           sha256sum ubuntu-terminal-app/app/build/outputs/apk/*/*.apk || true
+
+      - name: Save CI diagnostics into the repo (on failure)
+        if: failure()
+        run: |
+          mkdir -p apk
+          if [ -f "$GITHUB_WORKSPACE/fetch-debug.log" ]; then
+            tail -c 60000 "$GITHUB_WORKSPACE/fetch-debug.log" > "apk/fetch-debug-${{ github.run_id }}.log"
+          fi
+          if [ -f "$GITHUB_WORKSPACE/build-debug.log" ]; then
+            tail -c 120000 "$GITHUB_WORKSPACE/build-debug.log" > "apk/build-debug-${{ github.run_id }}.log"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk
+          git commit -m "CI diagnostics: build failed (run ${{ github.run_id }})" || true
+          git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
