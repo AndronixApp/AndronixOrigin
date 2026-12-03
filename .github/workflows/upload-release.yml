@@ -1,0 +1,33 @@
+name: Upload APKs to Release
+
+# Uploads the committed apk/*.apk files to the ubuntu-terminal-v1.0.0
+# GitHub release. Triggered on push (works from any branch; workflow_dispatch
+# only works from the default branch, so push is the portable trigger).
+
+on:
+  push:
+    paths:
+      - ".github/workflows/upload-release.yml"
+      - "apk/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Upload APKs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la apk/
+          gh release upload latest-apk \
+            apk/UbuntuTerminal-release-arm64.apk \
+            apk/UbuntuTerminal-debug-arm64.apk \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          gh release view latest-apk --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {name, size}]'

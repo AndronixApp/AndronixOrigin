@@ -1,0 +1,75 @@
+apply plugin: 'com.android.application'
+
+def ksFile = project.findProperty('release.storeFile')
+def ksPass = project.findProperty('release.storePassword')
+def ksAlias = project.findProperty('release.keyAlias')
+def ksKeyPass = project.findProperty('release.keyPassword')
+
+android {
+    namespace 'app.andronix.ubuntuterm'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.andronix.ubuntuterm'
+        minSdk 24
+        // 28 on purpose (same as Termux): Android 10+ blocks exec() of
+        // binaries inside the writable app data dir for apps targeting
+        // API 29+, and proot must exec() bash inside the extracted rootfs.
+        // Sideloads on Android 7–16 are fine with targetSdk 28.
+        targetSdk 28
+        versionCode 3
+        versionName '1.0.2'
+
+        // Ubuntu rootfs runs on arm64 phones only (see README).
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    // Executables (proot) are packed as lib*.so inside jniLibs; they must be
+    // extracted to disk so Android lets us exec() them from nativeLibraryDir.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+    signingConfigs {
+        if (ksFile) {
+            release {
+                storeFile file(ksFile)
+                storeType 'PKCS12'
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        // A demo sideload APK; don't fail the release build on lint findings.
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.9.0'
+    implementation 'org.apache.commons:commons-compress:1.27.1'
+    implementation project(':terminal-emulator')
+    implementation project(':terminal-view')
+}

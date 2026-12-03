@@ -1,0 +1,34 @@
+// Vendored from termux-app (GPLv3) — https://github.com/termux/termux-app
+// Adapted for the Ubuntu Terminal standalone build.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.termux.emulator'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        minSdk 24
+
+        externalNativeBuild {
+            ndkBuild {
+                cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path "src/main/jni/Android.mk"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.9.0'
+}
