@@ -1,7 +1,8 @@
 name: Build Ubuntu Terminal APK
 
 # Builds the standalone Ubuntu Terminal APK (PRoot + Ubuntu rootfs loader,
-# Andronix approach) and uploads both signed APKs as artifacts.
+# Andronix approach) and uploads both signed APKs as artifacts. The APKs are
+# also committed into the repo's apk/ folder so they can be pulled with git.
 
 on:
   workflow_dispatch:
@@ -11,7 +12,7 @@ on:
       - ".github/workflows/build-ubuntu-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -27,7 +28,20 @@ jobs:
           java-version: '17'
 
       - name: Fetch PRoot + libtalloc (Termux aarch64)
-        run: bash ubuntu-terminal-app/scripts/fetch-termux-binaries.sh
+        run: |
+          set -o pipefail
+          bash -x ubuntu-terminal-app/scripts/fetch-termux-binaries.sh 2>&1 | tee "$GITHUB_WORKSPACE/fetch-debug.log"
+
+      - name: Save fetch diagnostics into the repo (on failure)
+        if: failure()
+        run: |
+          mkdir -p apk
+          cp "$GITHUB_WORKSPACE/fetch-debug.log" "apk/fetch-debug-${{ github.run_id }}.log"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk
+          git commit -m "CI diagnostics: fetch step failed (run ${{ github.run_id }})"
+          git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
@@ -64,3 +78,14 @@ jobs:
           path: |
             ubuntu-terminal-app/app/build/outputs/apk/release/*.apk
             ubuntu-terminal-app/app/build/outputs/apk/debug/*.apk
+
+      - name: Commit APKs into the repo (for direct git download)
+        run: |
+          mkdir -p apk
+          cp ubuntu-terminal-app/app/build/outputs/apk/release/*.apk apk/UbuntuTerminal-release-arm64.apk
+          cp ubuntu-terminal-app/app/build/outputs/apk/debug/*.apk apk/UbuntuTerminal-debug-arm64.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk
+          git commit -m "CI: Ubuntu Terminal APK artifacts (run ${{ github.run_id }})"
+          git push origin "HEAD:${{ github.ref_name }}"

@@ -13,54 +13,57 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$REPO_ROOT/ubuntu-terminal-app/app/src/main/jniLibs/arm64-v8a"
 APT="https://packages.termux.dev/apt/termux-main"
+UA="Mozilla/5.0 (X11; Linux x86_64) AndronixUbuntuAPK/1.0"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$OUT"
 
+die() { echo "ERROR: $*" >&2; exit 1; }
+
 echo "==> Reading the Termux package index (aarch64)…"
-curl -fsSL "$APT/dists/stable/main/binary-aarch64/Packages" -o "$TMP/Packages"
+if ! curl -fsSL -A "$UA" "$APT/dists/stable/main/binary-aarch64/Packages" -o "$TMP/Packages"; then
+    echo "plain Packages failed, trying Packages.gz…"
+    curl -fsSL -A "$UA" "$APT/dists/stable/main/binary-aarch64/Packages.gz" -o "$TMP/Packages.gz"
+    gunzip -c "$TMP/Packages.gz" > "$TMP/Packages"
+fi
+[ -s "$TMP/Packages" ] || die "package index is empty"
+echo "    index size: $(wc -c < "$TMP/Packages") bytes"
 
 pkg_file() {
     # The Filename: line of the named package's newest block.
-    grep -A 30 "^Package: $1\$" "$TMP/Packages" | grep -m 1 "^Filename: " | cut -d' ' -f2
+    grep -A 40 "^Package: $1\$" "$TMP/Packages" | grep -m 1 "^Filename: " | cut -d' ' -f2 || true
 }
 
 fetch_deb() {
     local pkg="$1" fname
     fname="$(pkg_file "$1")"
-    if [ -z "$fname" ]; then
-        echo "ERROR: package '$1' not found in the Termux index" >&2
-        exit 1
-    fi
+    [ -n "$fname" ] || die "package '$1' not found in the Termux index"
     echo "==> $pkg: $APT/$fname"
-    curl -fsSL "$APT/$fname" -o "$TMP/$pkg.deb"
+    curl -fsSL -A "$UA" "$APT/$fname" -o "$TMP/$pkg.deb"
+    [ -s "$TMP/$pkg.deb" ] || die "downloaded $pkg.deb is empty"
     dpkg-deb -x "$TMP/$pkg.deb" "$TMP/$pkg"
-    dpkg-deb -f "$TMP/$pkg.deb" Package Version Depends | sed 's/^/    /'
+    echo "    $(dpkg-deb -f "$TMP/$pkg.deb" Package) $(dpkg-deb -f "$TMP/$pkg.deb" Version)"
+    echo "    Depends: $(dpkg-deb -f "$TMP/$pkg.deb" Depends)"
 }
 
 # --- proot (the user-space chroot that runs Ubuntu without root) ---
 fetch_deb proot
 PROOT_BIN="$(find "$TMP/proot" -type f -name proot | head -1)"
-if [ -z "$PROOT_BIN" ]; then
-    echo "ERROR: proot binary not found inside the deb" >&2
-    exit 1
-fi
+[ -n "$PROOT_BIN" ] || die "proot binary not found inside the deb"
 file "$PROOT_BIN"
 cp "$PROOT_BIN" "$OUT/libproot.so"
 
 # --- libtalloc (proot's only non-bionic dependency) ---
 fetch_deb libtalloc || fetch_deb talloc
 TALLOC_LIB="$(find "$TMP/libtalloc" "$TMP/talloc" -type f -name 'libtalloc.so*' 2>/dev/null | head -1)"
-if [ -z "$TALLOC_LIB" ]; then
-    echo "ERROR: libtalloc not found inside the deb" >&2
-    exit 1
-fi
+[ -n "$TALLOC_LIB" ] || die "libtalloc not found inside the deb"
+file "$TALLOC_LIB"
 cp "$TALLOC_LIB" "$OUT/libtalloc.so"
 
 # --- sanity checks ---
 echo "==> Checks:"
-file "$OUT/libproot.so" | grep -qi "aarch64" || { echo "ERROR: proot is not aarch64" >&2; exit 1; }
+file "$OUT/libproot.so" | grep -qi "aarch64" || die "proot is not aarch64"
 ls -la "$OUT"
 NEEDED="$(readelf -d "$OUT/libproot.so" | grep NEEDED || true)"
 echo "$NEEDED"
