@@ -49,17 +49,30 @@ fetch_deb() {
 
 # --- proot (the user-space chroot that runs Ubuntu without root) ---
 fetch_deb proot
-PROOT_BIN="$(find "$TMP/proot" -type f -name proot | head -1)"
+# NB: avoid `find | head` in a pipefail script — find can die on SIGPIPE and
+# `set -e` would abort. Capture everything, then take the first match.
+PROOT_BIN="$(find "$TMP/proot" -type f -name proot || true)"
+PROOT_BIN="${PROOT_BIN%%$'\n'*}"
 [ -n "$PROOT_BIN" ] || die "proot binary not found inside the deb"
 file "$PROOT_BIN"
 cp "$PROOT_BIN" "$OUT/libproot.so"
 
-# --- libtalloc (proot's only non-bionic dependency) ---
+# --- libtalloc (proot's core dependency) ---
 fetch_deb libtalloc || fetch_deb talloc
-TALLOC_LIB="$(find "$TMP/libtalloc" "$TMP/talloc" -type f -name 'libtalloc.so*' 2>/dev/null | head -1)"
+TALLOC_LIB="$(find "$TMP/libtalloc" "$TMP/talloc" -type f -name 'libtalloc.so*' 2>/dev/null || true)"
+TALLOC_LIB="${TALLOC_LIB%%$'\n'*}"
 [ -n "$TALLOC_LIB" ] || die "libtalloc not found inside the deb"
 file "$TALLOC_LIB"
 cp "$TALLOC_LIB" "$OUT/libtalloc.so"
+
+# --- libandroid-shmem (proot's other dependency: POSIX shm over ashmem) ---
+fetch_deb libandroid-shmem || echo "WARNING: libandroid-shmem not found; proot may still run" >&2
+SHMEM_LIB="$(find "$TMP/libandroid-shmem" -type f -name 'libandroid-shmem.so*' 2>/dev/null || true)"
+SHMEM_LIB="${SHMEM_LIB%%$'\n'*}"
+if [ -n "$SHMEM_LIB" ]; then
+    file "$SHMEM_LIB"
+    cp "$SHMEM_LIB" "$OUT/libandroid-shmem.so"
+fi
 
 # --- sanity checks ---
 echo "==> Checks:"
@@ -71,4 +84,4 @@ if echo "$NEEDED" | grep -q "libandroid-support"; then
     echo "WARNING: proot needs libandroid-support; add that deb too" >&2
 fi
 
-echo "==> Done: jniLibs ready (libproot.so, libtalloc.so)"
+echo "==> Done: jniLibs ready (libproot.so, libtalloc.so, libandroid-shmem.so)"
