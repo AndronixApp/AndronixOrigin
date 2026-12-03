@@ -80,12 +80,13 @@ public final class ProotBuilder {
         e.add("LANG=C.UTF-8");
         e.add("TMPDIR=/tmp");
         e.add("EXTERNAL_STORAGE=/sdcard");
-        // proot's own environment: find libtalloc next to libproot.so (the
-        // runtime copy is named libtalloc.so.2, the name bionic looks for),
-        // keep its temp dir inside our cache (Andronix sets PROOT_TMP_DIR
-        // the same way) and turn off the seccomp filter, which phones can
-        // refuse.
+        // proot's own environment: find libtalloc next to the staged copies,
+        // point PROOT_LOADER at the staged loader (app_data_file — see
+        // prepareLibraries), keep its temp dir inside our cache (Andronix
+        // sets PROOT_TMP_DIR the same way) and turn off the seccomp filter,
+        // which phones can refuse.
         e.add("LD_LIBRARY_PATH=" + nativeDir + ":" + files);
+        e.add("PROOT_LOADER=" + files + "/proot-loader/loader");
         e.add("PROOT_TMP_DIR=" + cache);
         e.add("PROOT_NO_SECCOMP=1");
         return e.toArray(new String[0]);
@@ -93,22 +94,39 @@ public final class ProotBuilder {
 
     /**
      * bionic resolves shared libraries by the exact name in DT_NEEDED
-     * ("libtalloc.so.2"), but the packaging only keeps "lib*.so" names, so
-     * the bundled copy (libtalloc.so) is mirrored under its real name in the
-     * app's files dir once, before the first session starts.
+     * ("libtalloc.so.2"), but packaging only keeps "lib*.so" names — and
+     * proot's loader must be exec'd from app_data_file storage, never from
+     * nativeLibraryDir (apk_data_file): on Android 14+ exec fails with EACCES
+     * there once proot sets PR_SET_NO_NEW_PRIVS (no avc denial is logged, so
+     * proot only prints a misleading execve("/usr/bin/bash") error). So both
+     * are staged into the app's files dir once, before the first session:
+     * libtalloc.so.2 (for the linker) and proot-loader/loader (mode 0755,
+     * atomic rename, re-staged when the APK update changes its size), which
+     * PROOT_LOADER then points at — the same layout Termux uses
+     * ($PREFIX/libexec/proot/loader).
      */
     public void prepareLibraries() {
+        stageNativeLib("libtalloc.so", "libtalloc.so.2");
+        stageNativeLib("libproot-loader.so", "proot-loader/loader");
+    }
+
+    private void stageNativeLib(String srcName, String dstRel) {
         try {
-            File src = new File(mContext.getApplicationInfo().nativeLibraryDir, "libtalloc.so");
-            File dst = new File(mContext.getFilesDir(), "libtalloc.so.2");
+            File src = new File(mContext.getApplicationInfo().nativeLibraryDir, srcName);
             if (!src.exists()) {
                 return;
             }
-            if (dst.exists() && dst.length() == src.length()) {
+            File dst = new File(mContext.getFilesDir(), dstRel);
+            File dir = dst.getParentFile();
+            if (dir != null && !dir.isDirectory() && !dir.mkdirs()) {
                 return;
             }
+            if (dst.exists() && dst.length() == src.length()) {
+                return; // already staged
+            }
+            File tmp = new File(dir, dst.getName() + ".tmp");
             java.io.InputStream in = new java.io.FileInputStream(src);
-            java.io.OutputStream out = new java.io.FileOutputStream(dst);
+            java.io.OutputStream out = new java.io.FileOutputStream(tmp);
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
@@ -116,7 +134,18 @@ public final class ProotBuilder {
             }
             in.close();
             out.close();
-        } catch (Exception ignored) {
+            try {
+                android.system.Os.chmod(tmp.getAbsolutePath(), 0755);
+            } catch (Exception ignored) {
+                tmp.setReadable(true, true);
+                tmp.setExecutable(true, true);
+            }
+            if (!tmp.renameTo(dst)) {
+                dst.delete();
+                tmp.renameTo(dst);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("ProotBuilder", "staging " + srcName + " failed: " + e);
         }
     }
 }

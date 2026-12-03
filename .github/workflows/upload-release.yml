@@ -26,8 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la apk/
-          gh release upload ubuntu-terminal-v1.0.0 \
+          gh release upload latest-apk \
             apk/UbuntuTerminal-release-arm64.apk \
             apk/UbuntuTerminal-debug-arm64.apk \
             --clobber --repo "$GITHUB_REPOSITORY"
-          gh release view ubuntu-terminal-v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {name, size}]'
+          gh release view latest-apk --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {name, size}]'

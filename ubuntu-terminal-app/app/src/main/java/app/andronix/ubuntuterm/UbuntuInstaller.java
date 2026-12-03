@@ -482,6 +482,41 @@ public class UbuntuInstaller {
             Os.chmod(shm.getAbsolutePath(), 01777);
         } catch (ErrnoException ignored) {
         }
+
+        // 4. Make sure the shell is actually executable — if the exec bit
+        //    was lost anywhere (some extractors/devices), restore it across
+        //    bin and lib so proot's execve can't come back EACCES.
+        File bash = new File(rootfs, "usr/bin/bash");
+        if (bash.exists()) {
+            boolean execOk;
+            try {
+                execOk = Os.access(bash.getAbsolutePath(), android.system.OsConstants.X_OK);
+            } catch (Exception e) {
+                execOk = false;
+            }
+            if (!execOk) {
+                healExecBits(new File(rootfs, "usr/bin"));
+                healExecBits(new File(rootfs, "usr/lib"));
+                healExecBits(new File(rootfs, "bin"));
+                chmodOrNothing(bash, 0755);
+            }
+        }
+    }
+
+    /** Recursively grants r-x to files and rwx to dirs (permission self-heal). */
+    private static void healExecBits(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids == null) {
+            return;
+        }
+        for (File k : kids) {
+            if (k.isDirectory()) {
+                chmodOrNothing(k, 0755);
+                healExecBits(k);
+            } else {
+                chmodOrNothing(k, 0755);
+            }
+        }
     }
 
     private static void write(File f, String text, int mode) throws IOException {

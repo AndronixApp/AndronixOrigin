@@ -74,6 +74,19 @@ if [ -n "$SHMEM_LIB" ]; then
     cp "$SHMEM_LIB" "$OUT/libandroid-shmem.so"
 fi
 
+# --- proot's loader (proot execs this to launch the guest program) ---
+# Termux builds proot with PROOT_UNBUNDLE_LOADER=$PREFIX/libexec/proot, so
+# the loader ships as a separate file in the deb. It must end up on
+# app_data_file storage at runtime (staged by ProotBuilder into filesDir):
+# exec'ing it from nativeLibraryDir (apk_data_file) fails with EACCES on
+# Android 14+ once proot has set PR_SET_NO_NEW_PRIVS — with no avc denial,
+# which makes proot print a misleading execve("/usr/bin/bash") error.
+LOADER="$(find "$TMP/proot" -type f -path '*libexec/proot/loader*' || true)"
+LOADER="${LOADER%%$'\n'*}"
+[ -n "$LOADER" ] || die "proot loader (libexec/proot/loader) not found inside the deb"
+file "$LOADER"
+cp "$LOADER" "$OUT/libproot-loader.so"
+
 # --- sanity checks ---
 echo "==> Checks:"
 file "$OUT/libproot.so" | grep -qi "aarch64" || die "proot is not aarch64"
@@ -84,4 +97,4 @@ if echo "$NEEDED" | grep -q "libandroid-support"; then
     echo "WARNING: proot needs libandroid-support; add that deb too" >&2
 fi
 
-echo "==> Done: jniLibs ready (libproot.so, libtalloc.so, libandroid-shmem.so)"
+echo "==> Done: jniLibs ready (libproot.so, libproot-loader.so, libtalloc.so, libandroid-shmem.so)"
