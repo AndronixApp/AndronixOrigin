@@ -1,0 +1,29 @@
+name: Upload APKs to Release
+
+# Uploads the committed apk/*.apk files to the ubuntu-terminal-v1.0.0
+# GitHub release (the sandbox/CI runner has full network access, unlike
+# some restricted environments).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Upload APKs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la apk/
+          gh release upload ubuntu-terminal-v1.0.0 \
+            apk/UbuntuTerminal-release-arm64.apk \
+            apk/UbuntuTerminal-debug-arm64.apk \
+            --clobber --repo "$GITHUB_REPOSITORY"
+          gh release view ubuntu-terminal-v1.0.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {name, size}]'
