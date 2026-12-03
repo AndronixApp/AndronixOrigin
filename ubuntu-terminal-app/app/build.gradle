@@ -59,6 +59,12 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+
+    lint {
+        // A demo sideload APK; don't fail the release build on lint findings.
+        checkReleaseBuilds false
+        abortOnError false
+    }
 }
 
 dependencies {

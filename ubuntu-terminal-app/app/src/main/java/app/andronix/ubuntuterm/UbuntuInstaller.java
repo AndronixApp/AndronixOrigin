@@ -188,6 +188,31 @@ public class UbuntuInstaller {
     // Download + hash
     // ---------------------------------------------------------------------
 
+    /** Simple GET that returns the body as text (release listings, SHA256SUMS). */
+    private static String httpGet(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(30000);
+        c.setReadTimeout(60000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "AndronixUbuntuTerminal/1.0");
+        int code = c.getResponseCode();
+        if (code != 200) {
+            c.disconnect();
+            throw new IOException("HTTP " + code + " for " + url);
+        }
+        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder(32768);
+            String line;
+            while ((line = r.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            return sb.toString();
+        } finally {
+            c.disconnect();
+        }
+    }
+
     private void download(String url, File dest, Listener l) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(30000);
@@ -309,8 +334,9 @@ public class UbuntuInstaller {
                     try {
                         Os.symlink(e.getLinkName(), out.getAbsolutePath());
                     } catch (ErrnoException ex) {
-                        // Cross-device or unsupported target: copy the file instead.
-                        copyFromTar(tar, out);
+                        // Unsupported target — skip the link (do not copy from
+                        // the tar stream here; it would desync the reader).
+                        android.util.Log.w("UbuntuInstaller", "symlink failed: " + name + " -> " + e.getLinkName());
                     }
                 } else if (e.isLink()) { // hard link
                     File parent = out.getParentFile();
@@ -343,16 +369,6 @@ public class UbuntuInstaller {
                     }
                     chmodOrNothing(out, mode == 0 ? 0644 : mode);
                 }
-            }
-        }
-    }
-
-    private static void copyFromTar(TarArchiveInputStream tar, File out) throws IOException {
-        try (OutputStream fo = new FileOutputStream(out)) {
-            byte[] buf = new byte[BUF];
-            int n;
-            while ((n = tar.read(buf)) > 0) {
-                fo.write(buf, 0, n);
             }
         }
     }
